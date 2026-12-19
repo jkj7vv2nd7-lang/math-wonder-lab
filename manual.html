@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>マニュアル — 数と形の不思議館 / Manual — Math Wonder Lab</title>
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
+<style>
+  body{font-family:-apple-system,'Hiragino Sans','Noto Sans JP',sans-serif;background:#FAF8F4;color:#1E293B;margin:0;line-height:1.8}
+  main{max-width:760px;margin:0 auto;padding:24px 18px 64px}
+  h1{font-family:'Hiragino Mincho ProN','Yu Mincho',serif;font-size:1.7rem}
+  h2{font-size:1.15rem;margin-top:2em;border-bottom:2px solid #C7D2FE;padding-bottom:.2em}
+  .lang{display:flex;gap:8px;margin:16px 0}
+  .lang button{padding:8px 18px;border-radius:999px;border:1px solid #94A3B8;background:#fff;font-weight:700;cursor:pointer;min-height:44px}
+  .lang button.active{background:#1E293B;color:#fff}
+  a.btn{display:inline-block;background:#2563EB;color:#fff;padding:12px 22px;border-radius:14px;text-decoration:none;font-weight:700}
+  .note{background:#FFFBEB;border:1px solid #FCD34D;border-radius:12px;padding:12px 16px}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div class="lang">
+    <button id="btnJa" class="active" type="button">日本語</button>
+    <button id="btnEn" type="button">English</button>
+  </div>
+
+  <div id="ja">
+    <h1>数と形の不思議館 — マニュアル</h1>
+    <p>素数・確率・フーリエ・カオスなど12章の数学実験を、触って・動かして・描いて・聴いて楽しめるアプリです。</p>
+    <p><a class="btn" href="./">アプリを開く →</a></p>
+    <h2>遊び方</h2>
+    <ul>
+      <li>右上の <strong>EN / 日本語</strong> ボタンで言語を切り替えられます。</li>
+      <li><strong>難易度レンズ（直感／しくみ／深淵）</strong>で、解説のレベルを切り替えられます。まずは「直感」からどうぞ。</li>
+      <li>各章の実験を操作すると、ミッション達成のスタンプとXPがたまります（全12章）。</li>
+      <li>ガイド役「パイくん」の「🔊 聞く」で読み上げ、「■ 止める」で停止できます。マイクで「素数」「ひまわり」のように話しかけると、その章へ移動します（対応ブラウザのみ）。</li>
+      <li>進捗・メモ・チェックは、この端末のブラウザ内にだけ保存されます。バックアップJSONの書き出し・読み込みもできます。</li>
+      <li>探究修了証は印刷ボタンで1枚に印刷できます。</li>
+    </ul>
+    <h2>注意</h2>
+    <div class="note">
+      <p>音声認識はブラウザと端末に依存し、使えない環境があります。使えなくても、すべての実験はタッチとボタンで楽しめます。</p>
+      <p>不具合が出るかもしれません。実際にご使用の際に不具合がありましたらコメント欄からお知らせください。</p>
+    </div>
+  </div>
+
+  <div id="en" hidden>
+    <h1>Math Wonder Lab — Manual</h1>
+    <p>Twelve hands-on math labs — primes, probability, Fourier drawing, chaos and more — to touch, move, draw and listen to.</p>
+    <p><a class="btn" href="./">Open the app →</a></p>
+    <h2>How to play</h2>
+    <ul>
+      <li>Use the <strong>EN / 日本語</strong> button at the top right to switch languages.</li>
+      <li>The <strong>level lens (Intuition / How It Works / Deep Dive)</strong> changes how deep each explanation goes. Start with Intuition.</li>
+      <li>Try each chapter's experiment to earn mission stamps and XP (12 chapters in all).</li>
+      <li>Your guide Pi can read aloud with “🔊 Listen” and stop with “■ Stop”. On supported browsers, say “prime” or “sunflower” into the microphone to jump to that chapter.</li>
+      <li>Progress, notes and checks are saved only in this browser on your device. You can also export and import a backup JSON file.</li>
+      <li>The exploration certificate prints on a single page.</li>
+    </ul>
+    <h2>Please note</h2>
+    <div class="note">
+      <p>Voice recognition depends on your browser and device and may not work everywhere. Every experiment still works fully with touch and buttons.</p>
+      <p>There may be bugs. If you run into one while using the app, please let us know in the comments.</p>
+    </div>
+  </div>
+</main>
+<script>
+  const ja=document.getElementById('ja'), en=document.getElementById('en');
+  const bJa=document.getElementById('btnJa'), bEn=document.getElementById('btnEn');
+  function set(l){
+    ja.hidden = l!=='ja'; en.hidden = l!=='en';
+    bJa.classList.toggle('active', l==='ja'); bEn.classList.toggle('active', l==='en');
+    document.documentElement.lang = l;
+    try{ localStorage.setItem('math_wonder_lang_v1', l); }catch(_){}
+  }
+  bJa.addEventListener('click',()=>set('ja'));
+  bEn.addEventListener('click',()=>set('en'));
+  try{ if(localStorage.getItem('math_wonder_lang_v1')==='en') set('en'); }catch(_){}
+</script>
+</body>
+</html>
