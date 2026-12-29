@@ -1,0 +1,7 @@
+Third-party libraries bundled inside index.html (Web version, unchanged):
+
+- Tailwind CSS 3.4.17 — MIT License
+- Three.js r128 — MIT License
+
+Both are inlined in index.html with licence notes.
+Icons (icon-180.png / icon-192.png / icon-512.png) are original, self-generated artwork.

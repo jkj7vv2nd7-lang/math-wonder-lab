@@ -1,0 +1,61 @@
+/* デスクトップ版追加UI（本体のデザインには触れない） */
+#mw-toolbar {
+  position: fixed;
+  left: 1rem;
+  bottom: 1rem;
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  padding: 5px 7px;
+  box-shadow: 0 10px 30px rgba(2, 6, 23, 0.35);
+  backdrop-filter: blur(8px);
+}
+#mw-toolbar button {
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.30);
+  color: #fff;
+  border-radius: 999px;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1;
+  white-space: nowrap;
+  min-height: 32px;
+}
+#mw-toolbar button:hover { background: rgba(255, 255, 255, 0.24); }
+#mw-toolbar .mw-label { font-weight: 600; }
+@media (max-width: 640px) {
+  #mw-toolbar { left: 0.6rem; bottom: 0.6rem; }
+  #mw-toolbar .mw-label { display: none; }
+  #mw-toolbar button { padding: 7px 8px; }
+}
+
+/* 表示中の画面だけをPDFにする（本体の印刷CSSは修了証専用のため上書きする） */
+@media print {
+  body.mw-print-screen { background: #fff !important; }
+  body.mw-print-screen > * { display: none !important; }
+  body.mw-print-screen > main,
+  body.mw-print-screen > section.mw-print-target { display: block !important; }
+  body.mw-print-screen main > * { display: none !important; }
+  body.mw-print-screen main > .mw-print-target,
+  body.mw-print-screen main :has(> .mw-print-target) { display: block !important; }
+  body.mw-print-screen .mw-print-target {
+    display: block !important;
+    box-shadow: none !important;
+    page-break-inside: auto;
+  }
+  body.mw-print-screen #mw-toolbar,
+  body.mw-print-screen #guideWidget,
+  body.mw-print-screen #toast,
+  body.mw-print-screen .no-print { display: none !important; }
+  body.mw-print-screen .mw-print-target button,
+  body.mw-print-screen .mw-print-target input,
+  body.mw-print-screen .mw-print-target select,
+  body.mw-print-screen .mw-print-target label { display: none !important; }
+  body.mw-print-screen .mw-print-target canvas { max-width: 100% !important; height: auto !important; }
+}
