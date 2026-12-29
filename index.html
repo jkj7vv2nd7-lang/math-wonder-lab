@@ -3926,37 +3926,116 @@ Check your Browserslist config to be sure that your targets are set up correctly
       const voiceStatus = document.getElementById('voiceStatus');
 
       let speaking = false;
+      let speakSeq = 0;
+      // 声の一覧を早めに温めておく（初回は空で返るブラウザがある）
+      try { window.speechSynthesis && window.speechSynthesis.getVoices(); } catch (_) {}
+      function setSpeakUi(on) {
+        speaking = on;
+        speakBtn.textContent = on ? '■ 止める' : '🔊 聞く';
+        speakBtn.style.background = on ? '#dc2626' : '';
+        speakBtn.style.color = on ? '#fff' : '';
+      }
+      function speakStatus(msg, hideAfterMs) {
+        voiceStatus.classList.remove('hidden');
+        voiceStatus.textContent = msg;
+        clearTimeout(speakStatus._t);
+        if (hideAfterMs) speakStatus._t = setTimeout(() => voiceStatus.classList.add('hidden'), hideAfterMs);
+      }
       function stopSpeak() {
-        try { window.speechSynthesis.cancel(); } catch (_) {}
-        speaking = false;
-        speakBtn.textContent = '🔊 聞く';
+        speakSeq++;
+        try {
+          const ss = window.speechSynthesis;
+          if (ss && (ss.speaking || ss.pending || ss.paused)) ss.cancel();
+        } catch (_) {}
+        try { window.__mwDesktopStop && window.__mwDesktopStop(); } catch (_) {}
+        setSpeakUi(false);
       }
       function speakText(txt) {
-        if (!('speechSynthesis' in window)) {
-          voiceStatus.classList.remove('hidden');
-          voiceStatus.textContent = 'このブラウザは音声読み上げに非対応です。';
-          return;
+        const en = window.__mwLang === 'en';
+        const lang = en ? 'en-US' : 'ja-JP';
+        const seq = ++speakSeq;
+        const ss = ('speechSynthesis' in window) ? window.speechSynthesis : null;
+        let nativeTried = false;
+        const fail = () => {
+          if (seq !== speakSeq) return;
+          setSpeakUi(false);
+          const platform = window.__mwTtsPlatform || '';
+          speakStatus(en
+            ? 'No speech voice was found on this device, so read-aloud is unavailable here.'
+            : (platform === 'linux'
+              ? '読み上げの声が見つかりませんでした。Linuxでは speech-dispatcher と espeak-ng が必要です（deb版では自動で入ります）。'
+              : '読み上げの声が見つかりませんでした。この端末・ブラウザでは音声読み上げが使えないようです。'));
+        };
+        const done = () => {
+          if (seq !== speakSeq) return;
+          setSpeakUi(false);
+          voiceStatus.classList.add('hidden');
+        };
+        const started = () => {
+          if (seq !== speakSeq) return;
+          speakStatus(en ? '🔊 Reading aloud…' : '🔊 パイくんがお話ししています…');
+        };
+        // デスクトップ版の代替読み上げ（OSのコマンド経由）。使えたら true。
+        const tryNative = () => {
+          if (nativeTried || typeof window.__mwDesktopSpeak !== 'function') return false;
+          nativeTried = true;
+          try {
+            return !!window.__mwDesktopSpeak(txt, lang, {
+              onstart: started, onend: done,
+              onerror: () => { if (seq === speakSeq) fail(); },
+            });
+          } catch (_) { return false; }
+        };
+        let voices = [];
+        try { voices = ss ? (ss.getVoices() || []) : []; } catch (_) {}
+        const hasVoice = voices.some(v => (v.lang || '').toLowerCase().startsWith(lang.slice(0, 2)));
+        setSpeakUi(true);
+        // 対応する声が無い（Linuxで声の一覧が空など）場合は、まずOS側の読み上げを試す
+        if (!ss || !hasVoice) {
+          if (tryNative()) return;
+          if (!ss) { fail(); return; }
         }
         try {
-          window.speechSynthesis.cancel();
+          const wasBusy = ss.speaking || ss.pending;
+          if (wasBusy) ss.cancel();
           const u = new SpeechSynthesisUtterance(txt);
-          u.lang = (window.__mwLang === 'en') ? 'en-US' : 'ja-JP';
+          u.lang = lang;
+          u.volume = 1;
           u.rate = 1.05;
           u.pitch = 1.08;
-          speaking = true;
-          speakBtn.textContent = '■ 止める';
-          u.onend = u.onerror = () => { speaking = false; speakBtn.textContent = '🔊 聞く'; };
-          setTimeout(() => { try { window.speechSynthesis.speak(u); } catch (_) {} }, 60);
-        } catch (_) {}
+          window.__mwUtterance = u; // 参照を保持しないと途中で消えるブラウザがある
+          let settled = false;
+          const watchdog = setTimeout(() => {
+            if (settled || seq !== speakSeq) return;
+            settled = true;
+            if (!tryNative()) fail();
+          }, 3000);
+          u.onstart = () => { settled = true; clearTimeout(watchdog); started(); };
+          u.onend = () => { settled = true; clearTimeout(watchdog); done(); };
+          u.onerror = (e) => {
+            settled = true; clearTimeout(watchdog);
+            if (seq !== speakSeq) return;
+            if (e && (e.error === 'interrupted' || e.error === 'canceled')) { setSpeakUi(false); return; }
+            if (!tryNative()) fail();
+          };
+          const speakNow = () => {
+            if (seq !== speakSeq) return;
+            try {
+              ss.speak(u);
+              if (ss.paused) ss.resume();
+            } catch (_) { if (!tryNative()) fail(); }
+          };
+          // 割り込み停止の直後だけ少し待つ。通常はタップのその場で話し始める
+          if (wasBusy) setTimeout(speakNow, 250); else speakNow();
+        } catch (_) {
+          if (!tryNative()) fail();
+        }
       }
       window.__mwStopSpeak = stopSpeak;
 
       speakBtn.addEventListener('click', () => {
         if (speaking) { stopSpeak(); voiceStatus.classList.add('hidden'); return; }
         speakText(textEl.textContent);
-        voiceStatus.classList.remove('hidden');
-        voiceStatus.textContent = '🔊 パイくんがお話ししています…';
-        setTimeout(() => voiceStatus.classList.add('hidden'), 3200);
       });
 
       // Hook auto-speak when section changes
@@ -4886,7 +4965,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       const btn=document.getElementById('langToggleBtn');
       if (btn) btn.addEventListener('click', ()=> setLang(lang==='en'?'ja':'en'));
       // guide bubble starts folded on small screens so it does not block the lab
-      if (window.innerWidth < 640) { const b=document.getElementById('guideBubble'); if(b) b.classList.add('hidden'); }
+      if (window.innerWidth < 640) { const b=document.getElementById('guideBubble'); if(b) b.classList.add('hidden'); const f=document.getElementById('guideFab'); if(f) f.classList.remove('hidden'); }
       document.querySelectorAll('canvas').forEach(c=>{ if(!c.getAttribute('aria-label')) c.setAttribute('aria-label','math experiment canvas'); });
       if (lang==='en') apply();
       // polling (no MutationObserver): translate dynamically generated text, change-only writes
