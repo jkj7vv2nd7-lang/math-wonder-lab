@@ -205,7 +205,7 @@ function ttsCommands(text, lang) {
   const short = lang.slice(0, 2);
   if (process.platform === 'darwin') {
     const voice = macVoice(lang);
-    const rate = short === 'ja' ? '165' : '175';
+    const rate = '175';
     const args = voice ? ['-v', voice, '-r', rate, text] : ['-r', rate, text];
     return [{ cmd: 'say', engine: 'say', args }];
   }
@@ -215,7 +215,7 @@ function ttsCommands(text, lang) {
       '$s = New-Object System.Speech.Synthesis.SpeechSynthesizer;',
       '$v = $s.GetInstalledVoices() | Where-Object { $_.VoiceInfo.Culture.Name -like ($env:MW_TTS_LANG.Substring(0,2) + "*") } | Select-Object -First 1;',
       'if ($v) { $s.SelectVoice($v.VoiceInfo.Name) } elseif ($env:MW_TTS_LANG -like "ja*") { exit 3 };',
-      '$s.Volume = 100; $s.Rate = -1; $s.Speak($env:MW_TTS_TEXT);',
+      '$s.Volume = 100; $s.Rate = 0; $s.Speak($env:MW_TTS_TEXT);',
     ].join(' ');
     return [{
       cmd: 'powershell.exe', engine: 'System.Speech',
@@ -226,10 +226,12 @@ function ttsCommands(text, lang) {
   const specs = [];
   if (short === 'ja') { const j = openJtalkSpec(text); if (j) specs.push(j); }
   const spd = findCmd(['spd-say']);
-  /* 言語を明示し、少しゆっくり・低めに（既定速度のespeak日本語は速くて聞き取りにくい） */
-  if (spd) specs.push({ cmd: spd, engine: 'spd-say', args: ['-l', short, '-r', '-20', '-p', '-10', text] });
+  /* 速さ・高さは既定の自然な値にする。以前の少しゆっくり・低めの設定は
+     遅く低く、おばけのような声になっていた。-w で読み終わるまで待ち、
+     daemon側に残った声と次の読み上げが重ならないようにする */
+  if (spd) specs.push({ cmd: spd, engine: 'spd-say', args: ['-w', '-l', short, '-r', '0', '-p', '0', text] });
   const espeak = findCmd(['espeak-ng', 'espeak']);
-  if (espeak) specs.push({ cmd: espeak, engine: path.basename(espeak), args: ['-v', short, '-s', '135', '-p', '40', text] });
+  if (espeak) specs.push({ cmd: espeak, engine: path.basename(espeak), args: ['-v', short, '-s', '160', '-p', '50', text] });
   return specs;
 }
 function runTtsSpec(spec) {
@@ -245,24 +247,26 @@ function runTtsSpec(spec) {
     ttsProc = proc;
     ttsEngine = spec.engine;
     let resolved = false;
+    let started = false;
     const finish = (r) => { if (!resolved) { resolved = true; resolve(r); } };
     proc.on('error', () => {
       if (ttsProc === proc) { ttsProc = null; ttsEngine = ''; }
-      finish({ ok: false, error: 'spawn-failed', engine: spec.engine });
+      finish({ ok: false, error: 'spawn-failed', engine: spec.engine, started });
     });
     proc.on('exit', (code) => {
       const stopped = !!proc.__mwStopped;
       if (ttsProc === proc) { ttsProc = null; ttsEngine = ''; }
       if (!resolved) {
-        /* すぐ終わった場合：正常終了なら読み上げ完了、異常なら代替失敗として返す */
-        if (code === 0) { finish({ ok: true, engine: spec.engine }); notifyTtsEnded(null); }
-        else finish({ ok: false, error: 'tts-exit-' + code, engine: spec.engine });
+        /* すぐ終わった場合：正常終了なら読み上げ完了、異常なら代替失敗として返す。
+           話し始める前の失敗だけ、次のエンジンへの切り替えを許す */
+        if (code === 0) { finish({ ok: true, engine: spec.engine, started: true }); notifyTtsEnded(null); }
+        else finish({ ok: false, error: 'tts-exit-' + code, engine: spec.engine, started });
       } else if (!stopped) {
         notifyTtsEnded(code === 0 ? null : 'tts-exit-' + code);
       }
     });
     /* 400ms生きていれば話し始めたとみなす */
-    setTimeout(() => finish({ ok: true, engine: spec.engine }), 400);
+    setTimeout(() => { started = true; finish({ ok: true, engine: spec.engine, started }); }, 400);
   });
 }
 function runOpenJtalk(spec) {
@@ -271,7 +275,7 @@ function runOpenJtalk(spec) {
   return new Promise((resolve) => {
     let proc;
     try {
-      proc = spawn(cmd, ['-x', dic, '-m', voice, '-ow', wav], {
+      proc = spawn(cmd, ['-x', dic, '-m', voice, '-r', '1.0', '-ow', wav], {
         stdio: ['pipe', 'ignore', 'pipe'],
       });
     } catch (e) { resolve({ ok: false, error: 'spawn-failed', engine: spec.engine }); return; }
@@ -286,24 +290,25 @@ function runOpenJtalk(spec) {
       let play;
       try {
         play = spawn(player, [wav], { stdio: ['ignore', 'ignore', 'pipe'] });
-      } catch (e) { finish({ ok: false, error: 'spawn-failed', engine: spec.engine }); return; }
+      } catch (e) { finish({ ok: false, error: 'spawn-failed', engine: spec.engine, started: false }); return; }
       ttsProc = play;
+      /* 再生を始めた後は、失敗しても別エンジンで読み直さない（速さ・声が途中で変わるため） */
       play.on('error', () => {
         if (ttsProc === play) { ttsProc = null; ttsEngine = ''; }
-        finish({ ok: false, error: 'spawn-failed', engine: spec.engine });
+        finish({ ok: false, error: 'spawn-failed', engine: spec.engine, started: true });
       });
       play.on('exit', (pcode) => {
         const stopped = !!play.__mwStopped;
         if (ttsProc === play) { ttsProc = null; ttsEngine = ''; }
         try { fs.unlinkSync(wav); } catch (e) {}
         if (!resolved) {
-          if (pcode === 0) { finish({ ok: true, engine: spec.engine }); notifyTtsEnded(null); }
-          else finish({ ok: false, error: 'tts-exit-' + pcode, engine: spec.engine });
+          if (pcode === 0) { finish({ ok: true, engine: spec.engine, started: true }); notifyTtsEnded(null); }
+          else finish({ ok: false, error: 'tts-exit-' + pcode, engine: spec.engine, started: true });
         } else if (!stopped) {
           notifyTtsEnded(pcode === 0 ? null : 'tts-exit-' + pcode);
         }
       });
-      setTimeout(() => finish({ ok: true, engine: spec.engine }), 400);
+      setTimeout(() => finish({ ok: true, engine: spec.engine, started: true }), 400);
     });
     try { proc.stdin.end(text + '\n'); } catch (e) {}
   });
@@ -315,7 +320,9 @@ ipcMain.handle('mw:tts-speak', async (_e, text, lang) => {
   let last = null;
   for (const spec of specs) {
     last = await runTtsSpec(spec);
-    if (last.ok || last.error === 'stopped') return last;
+    /* 話し始めたエンジンで最後まで通す。途中で別エンジンに切り替えると
+       速さと声が変わって聞き取りにくくなるため、切り替えは開始前の失敗だけ */
+    if (last.ok || last.error === 'stopped' || last.started) return last;
   }
   return last;
 });

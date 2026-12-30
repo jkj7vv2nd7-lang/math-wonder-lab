@@ -1,4 +1,4 @@
-# 『数と形の不思議館 — MATH WONDER LAB』デスクトップ版 v1.1.2
+# 『数と形の不思議館 — MATH WONDER LAB』デスクトップ版 v1.1.3
 
 Windows / Mac / Linux で使える、完全オフラインのデスクトップ版です。無料で公開しています。
 

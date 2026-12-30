@@ -252,33 +252,40 @@
   if (bridge && bridge.ttsSpeak) {
     window.__mwTtsPlatform = bridge.platform || '';
     var ttsCallbacks = null;
+    var ttsToken = 0;
     if (bridge.onTtsEnded) {
       bridge.onTtsEnded(function (payload) {
-        var cb = ttsCallbacks;
+        var entry = ttsCallbacks;
         ttsCallbacks = null;
-        if (!cb) return;
+        if (!entry) return;
+        var cb = entry.cb;
         if (payload && payload.error) cb.onerror && cb.onerror(payload.error);
         else cb.onend && cb.onend();
       });
     }
     window.__mwDesktopSpeak = function (text, lang, callbacks) {
-      ttsCallbacks = callbacks || {};
+      var my = ++ttsToken;
+      ttsCallbacks = { token: my, cb: callbacks || {} };
       bridge.ttsSpeak(text, lang).then(function (r) {
+        /* 前の読み上げの遅れた結果で、今の読み上げを切り替えない */
+        if (!ttsCallbacks || ttsCallbacks.token !== my) return;
         if (r && r.ok) {
-          if (ttsCallbacks && ttsCallbacks.onstart) ttsCallbacks.onstart();
+          if (ttsCallbacks.cb.onstart) ttsCallbacks.cb.onstart();
         } else {
-          var cb = ttsCallbacks;
+          var cb = ttsCallbacks.cb;
           ttsCallbacks = null;
-          if (cb && cb.onerror) cb.onerror((r && r.error) || 'tts-unavailable');
+          if (cb.onerror) cb.onerror((r && r.error) || 'tts-unavailable');
         }
       }).catch(function () {
-        var cb = ttsCallbacks;
+        if (!ttsCallbacks || ttsCallbacks.token !== my) return;
+        var cb = ttsCallbacks.cb;
         ttsCallbacks = null;
-        if (cb && cb.onerror) cb.onerror('tts-unavailable');
+        if (cb.onerror) cb.onerror('tts-unavailable');
       });
       return true;
     };
     window.__mwDesktopStop = function () {
+      ttsToken++;
       ttsCallbacks = null;
       if (bridge.ttsStop) bridge.ttsStop().catch(function () {});
     };

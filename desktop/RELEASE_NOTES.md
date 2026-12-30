@@ -1,6 +1,10 @@
-# 『数と形の不思議館 — MATH WONDER LAB』デスクトップ版 v1.1.2
+# 『数と形の不思議館 — MATH WONDER LAB』デスクトップ版 v1.1.3
 
 Windows / Mac（Appleシリコン・Intel）/ Linux で使える、完全オフラインのデスクトップ版です。無料で公開しています。
+
+## v1.1.3 の修正
+
+- 読み上げの速さ・高さを自然な値に戻しました（v1.1.2 の「少しゆっくり・低め」の設定では、遅く低い声になって聞き取りにくくなる場合がありました）。あわせて、話し始めた後に失敗しても別の声で読み直さないようにし、声が途中で変わらないようにしました。
 
 ## v1.1.2 の修正
 
@@ -24,9 +28,9 @@ Windows / Mac（Appleシリコン・Intel）/ Linux で使える、完全オフ�
 
 ## ダウンロード
 
-- Windows: `math-wonder-lab-1.1.2-win-setup-x64.exe`（インストーラー）/ `math-wonder-lab-1.1.2-win-portable-x64.exe`（ポータブル）
-- Mac: `math-wonder-lab-1.1.2-mac-arm64.dmg`（Appleシリコン）/ `math-wonder-lab-1.1.2-mac-x64.dmg`（Intel）
-- Linux: `math-wonder-lab-1.1.2-linux-x86_64.AppImage` / `math-wonder-lab-1.1.2-linux-amd64.deb`
+- Windows: `math-wonder-lab-1.1.3-win-setup-x64.exe`（インストーラー）/ `math-wonder-lab-1.1.3-win-portable-x64.exe`（ポータブル）
+- Mac: `math-wonder-lab-1.1.3-mac-arm64.dmg`（Appleシリコン）/ `math-wonder-lab-1.1.3-mac-x64.dmg`（Intel）
+- Linux: `math-wonder-lab-1.1.3-linux-x86_64.AppImage` / `math-wonder-lab-1.1.3-linux-amd64.deb`
 
 ## 初回起動の警告について
 

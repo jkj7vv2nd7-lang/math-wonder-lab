@@ -3977,6 +3977,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
         const seq = ++speakSeq;
         const ss = ('speechSynthesis' in window) ? window.speechSynthesis : null;
         let nativeTried = false;
+        let routeStarted = false;
         const fail = () => {
           if (seq !== speakSeq) return;
           setSpeakUi(false);
@@ -3994,6 +3995,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
         };
         const started = () => {
           if (seq !== speakSeq) return;
+          routeStarted = true;
           speakStatus(en ? '🔊 Reading aloud…' : '🔊 パイくんがお話ししています…');
         };
         // デスクトップ版の代替読み上げ（OSのコマンド経由）。使えたら true。
@@ -4003,7 +4005,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
           try {
             return !!window.__mwDesktopSpeak(txt, lang, {
               onstart: started, onend: done,
-              onerror: () => { if (seq === speakSeq) (onError || fail)(); },
+              onerror: () => {
+                if (seq !== speakSeq) return;
+                /* 話し始めた後は別経路で読み直さない（速さ・声が途中で変わるため） */
+                if (routeStarted) { setSpeakUi(false); voiceStatus.classList.add('hidden'); return; }
+                (onError || fail)();
+              },
             });
           } catch (_) { return false; }
         };
@@ -4037,7 +4044,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
           const u = new SpeechSynthesisUtterance(txt);
           u.lang = lang;
           u.volume = 1;
-          u.rate = en ? 1 : 0.92;
+          u.rate = 1;
           u.pitch = 1;
           // 対応言語の声を明示選択する（既定の英語音声で日本語を読む事故防止）。
           // iPhone/iPadでは明示選択が無音の原因になるため付けない。
@@ -4062,7 +4069,13 @@ Check your Browserslist config to be sure that your targets are set up correctly
           const watchdog = setTimeout(() => {
             if (settled || seq !== speakSeq) return;
             settled = true;
-            if (!tryNative()) fail();
+            /* onstartが来なくても実際は話していることがある（Linux）。
+               内蔵の声を止めてから代替へ移り、二重に話さないようにする */
+            const wasSpeaking = ss.speaking || ss.pending;
+            if (wasSpeaking) { try { ss.cancel(); } catch (_) {} }
+            setTimeout(() => {
+              if (seq === speakSeq && !tryNative()) fail();
+            }, wasSpeaking ? 250 : 0);
           }, 3000);
           u.onstart = () => { settled = true; clearTimeout(watchdog); started(); };
           u.onend = () => { settled = true; clearTimeout(watchdog); done(); };
@@ -4070,6 +4083,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
             settled = true; clearTimeout(watchdog);
             if (seq !== speakSeq) return;
             if (e && (e.error === 'interrupted' || e.error === 'canceled')) { setSpeakUi(false); return; }
+            if (routeStarted) { setSpeakUi(false); voiceStatus.classList.add('hidden'); return; }
             if (!tryNative()) fail();
           };
           const speakNow = () => {
