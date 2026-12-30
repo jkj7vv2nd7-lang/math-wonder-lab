@@ -16,7 +16,11 @@
         "libuuid1",
         "libsecret-1-0",
         "speech-dispatcher",
-        "espeak-ng"
+        "espeak-ng",
+        "open-jtalk",
+        "open-jtalk-mecab-naist-jdic",
+        "hts-voice-nitech-jp-atr503-m001",
+        "alsa-utils"
       ]
     },
     "directories": {
@@ -79,5 +83,5 @@
     "prepare": "node scripts/prepare-app.mjs",
     "start": "electron ."
   },
-  "version": "1.1.1"
+  "version": "1.1.2"
 }

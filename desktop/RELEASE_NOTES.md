@@ -1,11 +1,15 @@
-# 『数と形の不思議館 — MATH WONDER LAB』デスクトップ版 v1.1.1
+# 『数と形の不思議館 — MATH WONDER LAB』デスクトップ版 v1.1.2
 
 Windows / Mac（Appleシリコン・Intel）/ Linux で使える、完全オフラインのデスクトップ版です。無料で公開しています。
 
+## v1.1.2 の修正
+
+- Linux版の読み上げが聞き取りにくかった問題を直しました。日本語の声を明示して選ぶようにし、Linuxデスクトップ版では聞き取りやすい日本語音声（Open JTalk）を優先して使うようにしました。あわせて読み上げ速度を少しゆっくりにし、「STEP」「π」「°」などの記号・英略語を読みに直してから話すようにしました。
+- deb版は Open JTalk 一式（open-jtalk / 辞書 / 日本語音声）も一緒に入れるようにしました。AppImage版で聞き取りにくいときは、deb版のインストールがおすすめです。
+
 ## v1.1.1 の修正
 
-- Linux版で読み上げ（「🔊 聞く」）が無音になる不具合を直しました。あわせて、声が見つからない環境ではOS側の読み上げ（Linux: speech-dispatcher / espeak-ng、Mac: say、Windows: System.Speech）を代替として使うようにし、それでも使えない場合は画面に案内を表示します。
-- deb版は speech-dispatcher と espeak-ng を一緒に入れるようにしました。
+- Linux版で読み上げ（「🔊 聞く」）が無音になる不具合を直しました。声が見つからない環境ではOS側の読み上げを代替として使い、それでも使えない場合は画面に案内を表示します。
 
 - Web版（無料）: https://jkj7vv2nd7-lang.github.io/math-wonder-lab/
 - 紹介記事: https://note.com/novel_violet9394/n/n85bb8a51d989
@@ -20,9 +24,9 @@ Windows / Mac（Appleシリコン・Intel）/ Linux で使える、完全オフ�
 
 ## ダウンロード
 
-- Windows: `math-wonder-lab-1.1.1-win-setup-x64.exe`（インストーラー）/ `math-wonder-lab-1.1.1-win-portable-x64.exe`（ポータブル）
-- Mac: `math-wonder-lab-1.1.1-mac-arm64.dmg`（Appleシリコン）/ `math-wonder-lab-1.1.1-mac-x64.dmg`（Intel）
-- Linux: `math-wonder-lab-1.1.1-linux-x86_64.AppImage` / `math-wonder-lab-1.1.1-linux-amd64.deb`
+- Windows: `math-wonder-lab-1.1.2-win-setup-x64.exe`（インストーラー）/ `math-wonder-lab-1.1.2-win-portable-x64.exe`（ポータブル）
+- Mac: `math-wonder-lab-1.1.2-mac-arm64.dmg`（Appleシリコン）/ `math-wonder-lab-1.1.2-mac-x64.dmg`（Intel）
+- Linux: `math-wonder-lab-1.1.2-linux-x86_64.AppImage` / `math-wonder-lab-1.1.2-linux-amd64.deb`
 
 ## 初回起動の警告について
 
@@ -33,7 +37,7 @@ Windows / Mac（Appleシリコン・Intel）/ Linux で使える、完全オフ�
 - Linux: AppImage は実行権限を付けて起動、または deb をインストールしてください。
 
 ※ 音声入力（マイクで章へ移動）はデスクトップ版では使えない場合があります。タッチ・マウス・ボタンでの操作は使えます。
-※ 読み上げ（「🔊 聞く」）はOSの音声合成を使います。Linuxでは speech-dispatcher と espeak-ng が必要です（deb版をインストールすると一緒に入ります。AppImage版で声が出ないときは、この2つを入れてください）。
+※ 読み上げ（「🔊 聞く」）はOSの音声合成を使います。Linuxでは日本語音声（Open JTalk等）が必要です（deb版をインストールすると一緒に入ります。AppImage版で声が出ない・聞き取りにくいときは、deb版をお試しください）。
 ※ 進捗・XP・メモ・チェックはご自分のPCの中だけに保存されます。Web版から移る場合は、進捗の書き出し・読み込み（JSON）をお使いください。
 
 不具合が出るかもしれません。実際にご使用の際に不具合がありましたら、note紹介記事のコメント欄からお知らせください。

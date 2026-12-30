@@ -3950,9 +3950,30 @@ Check your Browserslist config to be sure that your targets are set up correctly
         try { window.__mwDesktopStop && window.__mwDesktopStop(); } catch (_) {}
         setSpeakUi(false);
       }
-      function speakText(txt) {
+      // 読み上げ用テキスト整形（表示は変えない）。記号・英略語・絵文字は
+      // Linuxの日本語音声（espeak系）で特に聞き取りにくくなるため読みに直す。
+      function spokenText(txt, en) {
+        let t = String(txt || '');
+        t = t.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '');
+        if (en) {
+          return t.replace(/π/g, ' pi ').replace(/φ/g, ' phi ')
+            .replace(/°/g, ' degrees').replace(/→/g, ' ').replace(/\s+/g, ' ').trim();
+        }
+        t = t.replace(/STEP/g, 'ステップ').replace(/XP/g, 'エックスピー')
+          .replace(/\bAI\b/g, 'エーアイ').replace(/3D/g, 'さんディー')
+          .replace(/\bN\b/g, 'エヌ')
+          .replace(/π/g, 'パイ').replace(/φ/g, 'ファイ').replace(/°/g, '度')
+          .replace(/＋/g, 'プラス').replace(/→/g, '、')
+          .replace(/[「」『』]/g, '').replace(/（/g, '、').replace(/）/g, '、')
+          .replace(/(\d),(\d)/g, '$1$2').replace(/(\d)\.(\d)/g, '$1点$2')
+          .replace(/(\d)-(\d)/g, '$1、$2').replace(/(\d)-(\d)/g, '$1、$2')
+          .replace(/、+/g, '、').replace(/\s+/g, ' ').trim();
+        return t;
+      }
+      function speakText(rawTxt) {
         const en = window.__mwLang === 'en';
         const lang = en ? 'en-US' : 'ja-JP';
+        const txt = spokenText(rawTxt, en);
         const seq = ++speakSeq;
         const ss = ('speechSynthesis' in window) ? window.speechSynthesis : null;
         let nativeTried = false;
@@ -3963,7 +3984,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
           speakStatus(en
             ? 'No speech voice was found on this device, so read-aloud is unavailable here.'
             : (platform === 'linux'
-              ? '読み上げの声が見つかりませんでした。Linuxでは speech-dispatcher と espeak-ng が必要です（deb版では自動で入ります）。'
+              ? '読み上げの声が見つかりませんでした。Linuxでは日本語音声（Open JTalk等）が必要です（deb版では自動で入ります）。'
               : '読み上げの声が見つかりませんでした。この端末・ブラウザでは音声読み上げが使えないようです。'));
         };
         const done = () => {
@@ -3976,33 +3997,66 @@ Check your Browserslist config to be sure that your targets are set up correctly
           speakStatus(en ? '🔊 Reading aloud…' : '🔊 パイくんがお話ししています…');
         };
         // デスクトップ版の代替読み上げ（OSのコマンド経由）。使えたら true。
-        const tryNative = () => {
+        const tryNative = (onError) => {
           if (nativeTried || typeof window.__mwDesktopSpeak !== 'function') return false;
           nativeTried = true;
           try {
             return !!window.__mwDesktopSpeak(txt, lang, {
               onstart: started, onend: done,
-              onerror: () => { if (seq === speakSeq) fail(); },
+              onerror: () => { if (seq === speakSeq) (onError || fail)(); },
             });
           } catch (_) { return false; }
         };
         let voices = [];
         try { voices = ss ? (ss.getVoices() || []) : []; } catch (_) {}
-        const hasVoice = voices.some(v => (v.lang || '').toLowerCase().startsWith(lang.slice(0, 2)));
+        const short = lang.slice(0, 2);
+        const voiceMatches = (v) => {
+          const vl = (v.lang || '').toLowerCase().replace('_', '-');
+          const name = (v.name || '').toLowerCase();
+          return vl.startsWith(short) || (short === 'ja' && (vl.startsWith('jpn') || name.includes('japanese') || name.includes('日本')));
+        };
+        const hasVoice = voices.some(voiceMatches);
         setSpeakUi(true);
-        // 対応する声が無い（Linuxで声の一覧が空など）場合は、まずOS側の読み上げを試す
-        if (!ss || !hasVoice) {
+        // Linuxデスクトップ版は、Chromium内蔵の声（既定の英語音声で日本語を
+        // 読んで聞き取れなくなることがある）より、OS側の日本語読み上げ
+        // （Open JTalk等）を先に使う。失敗したら内蔵の声へ戻る。
+        const preferNative = !en && window.__mwTtsPlatform === 'linux' &&
+          typeof window.__mwDesktopSpeak === 'function';
+        if (preferNative) {
+          if (tryNative(() => { if (hasVoice && ss) startWeb(); else fail(); })) return;
+        } else if (!ss || !hasVoice) {
+          // 対応する声が無い（Linuxで声の一覧が空など）場合は、まずOS側を試す
           if (tryNative()) return;
           if (!ss) { fail(); return; }
         }
+        startWeb();
+        function startWeb() {
         try {
           const wasBusy = ss.speaking || ss.pending;
           if (wasBusy) ss.cancel();
           const u = new SpeechSynthesisUtterance(txt);
           u.lang = lang;
           u.volume = 1;
-          u.rate = 1.05;
-          u.pitch = 1.08;
+          u.rate = en ? 1 : 0.92;
+          u.pitch = 1;
+          // 対応言語の声を明示選択する（既定の英語音声で日本語を読む事故防止）。
+          // iPhone/iPadでは明示選択が無音の原因になるため付けない。
+          if (!/iPhone|iPad|iPod/.test(navigator.userAgent || '')) {
+            const cands = voices.filter(voiceMatches);
+            if (cands.length) {
+              const score = (v) => {
+                const name = (v.name || '').toLowerCase();
+                let s = 0;
+                if ((v.lang || '').toLowerCase().replace('_', '-') === lang.toLowerCase()) s += 4;
+                if (/google|microsoft|kyoko|otoya|haruka|ichiro|sayaka|nanami|natural/.test(name)) s += 3;
+                if (v.default) s += 1;
+                if (/espeak/.test(name)) s -= 2;
+                return s;
+              };
+              cands.sort((a, b) => score(b) - score(a));
+              try { u.voice = cands[0]; } catch (_) {}
+            }
+          }
           window.__mwUtterance = u; // 参照を保持しないと途中で消えるブラウザがある
           let settled = false;
           const watchdog = setTimeout(() => {
@@ -4029,6 +4083,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
           if (wasBusy) setTimeout(speakNow, 250); else speakNow();
         } catch (_) {
           if (!tryNative()) fail();
+        }
         }
       }
       window.__mwStopSpeak = stopSpeak;
